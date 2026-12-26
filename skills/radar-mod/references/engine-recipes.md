@@ -90,9 +90,47 @@ unsafe { byte* p = (byte*)mb.Pointer; int v = *(int*)(p + off); }  // 直接读�
 - 场景对象：`UnityEngine.Object.FindObjectsOfType<Transform>(true)` / `<MonoBehaviour>(true)` / `<Agent>(true)`；相机 `Camera.main`。
 - 场景切换判断用 `SceneManager.GetActiveScene().handle`（int，不分配字符串），不要用 `.name`。
 - `Transform.position`、`gameObject.activeInHierarchy` 是 native 调用——少量可以，不要每帧循环几千个。
+- 如果 `cn` 是 0–3 字符的不可见 Unicode 名（Agent 64 的 Face 是 2 字符），不要硬编码：见下一节“按方法名识别不可见 Unicode 类名”。
 
 **编译引用**（csc，-nostdlib+）：`BepInEx\core\BepInEx.Core.dll`、`BepInEx.Unity.IL2CPP.dll`、`BepInEx.Unity.Common.dll`、`Il2CppInterop.Runtime.dll`、`Il2CppInterop.Common.dll`、`0Harmony.dll`、`BepInEx\interop\` 下的 `Il2Cppmscorlib.dll`、`Assembly-CSharp.dll`、`UnityEngine.CoreModule.dll`、`UnityEngine.IMGUIModule.dll`、`UnityEngine.InputLegacyModule.dll`、`UnityEngine.TextRenderingModule.dll`，以及 `dotnet\` 下的 `System.Runtime.dll`、`System.Private.CoreLib.dll`、`System.Collections.dll`、`System.Linq.dll`、`netstandard.dll`。
+- 编译坑：`-nostdlib+` 同时引用 `dotnet\System.Private.CoreLib.dll` 时，`System.Core` 与它冲突，`HashSet<T>` 等报 **CS0433 二义性** → 改 `List<string>` + `Contains`。
 完整可运行模板：`C:\Users\GUGU\Documents\CE\Agent 64 雷达Mod\build.ps1`；测试插件构建：`C:\Agent64ModTest\probe\build_probe.ps1`。
+
+### 按方法名识别不可见 Unicode 类名（Agent 64 的 Face）
+
+症状：反编译 `.cs` 里搜不到秘密收集；本地化表里游戏叫 `Face`（`Face/Face_found`、`UI/Contracts/Synopsis`），但 `StageData.cs` 字段叫 `Figurine`；运行时 `find face` 只命中 12667 个 `polySurface`。真相：对象是根物体 `Face`，挂 MonoBehaviour，真实 il2cpp **类名只有 2 个不可见 Unicode 字符**；interop 类型名是 `MonoBehaviour1PublicVoFaVoevEvVoStVoVoVoUnique` 这种包装名——类名写不进源码、`clsf` 也找不到。
+
+**三步定位法**：
+
+1. **本地化表拿叫法**：`<游戏>\TranslationFile.tsv`、strings 资源等，查 `Face / Secret / Collectible`（存档字段/内部名可能完全不同：`StageData.Figurine`）。
+2. **反射 interop 找候选方法名**：PowerShell 加载 `BepInEx\interop\Assembly-CSharp.dll` → `GetTypes()` → `GetMethods()` 过滤名字含关键词的方法（得到 `FaceDestroy(EventProperties)`）。interop 类型名只用于理解结构，运行时**不要**拿它当类名。
+3. **运行时按方法名认类**：扫到每个 MonoBehaviour 时遍历 `il2cpp_class_get_methods` 看有没有特征方法；有就缓存**类名字符串**，之后 `cn == _faceClsName` 收集实例。每个类只检查一次（`List<string> _checkedCls`）；场景 317 个类只多一趟遍历，不额外 Find。
+
+```csharp
+// 复用扫描 MonoBehaviour 的同一趟循环
+if (_faceClsName == null && cn.Length > 0 && !_checkedCls.Contains(cn)) {
+    _checkedCls.Add(cn);
+    if (ClassHasMethod(k, "FaceDestroy")) {
+        _faceClsName = cn;
+        LogInfo("[Radar] face class detected by method FaceDestroy (name length " + cn.Length + ")");
+    }
+}
+if (_faceClsName != null && cn == _faceClsName) _faces.Add(mb.transform);
+
+static bool ClassHasMethod(IntPtr klass, string name) {
+    IntPtr it = IntPtr.Zero;
+    while (true) {
+        IntPtr m = IL2CPP.il2cpp_class_get_methods(klass, ref it);
+        if (m == IntPtr.Zero) break;
+        if ((IL2CPP.il2cpp_method_get_name_(m) ?? "") == name) return true;
+    }
+    return false;
+}
+```
+
+配套探针命令（见 `verification-testing.md`）：`classes` 枚举场景内全部 MonoBehaviour 类名与数量（先看有没有 0–3 字符/空白名）、`hasm FaceDestroy` 直接列带该方法的类、实例数、路径、active。
+
+**销毁/拾取后的重扫**：全量扫描只在切场景做一次，但收集物被击毁/拾取后 `Object.Destroy` 让缓存 `Transform` 变 `null`（Unity 伪空）→ 0.25 秒节流 tick 里查 `_faces[i] == null` 就置 `_scanNeeded = true` 重扫；`_scanNeeded` 要能绕开“本场景已扫过”的 handle 判断（否则标记和雷达紫点永远不消失）。
 
 ## 路线 C：原生引擎外部只读覆盖层
 

@@ -1,6 +1,6 @@
 ---
 name: radar-mod
-description: 为游戏制作或修改 HUD 雷达 / 顺序指引 Mod 时使用（标记距离玩家最近的敌人、按顺序标记当前任务目标 / 钥匙 / 秘密 / 关键地点、多目标同标、屏幕外方向箭头、圆形雷达、F8 开关与配置文件）。覆盖 Unity Mono（BepInEx 5）、Unity IL2CPP（BepInEx 6 + 混淆）、原生引擎外部只读覆盖层三条路线，以及顺序判定规则、高 DPI、性能、实机验证与打包交付惯例。当用户说“做雷达 Mod”“HUD 指引”“标记最近敌人/任务目标/钥匙/秘密”“按任务顺序标记”“参考之前的 CULTIC/DUSK/Quake/Agent 64 雷达 Mod”时触发。
+description: 为游戏制作或修改 HUD 雷达 / 顺序指引 Mod 时使用（标记距离玩家最近的敌人、按顺序标记当前任务目标 / 钥匙 / 秘密 / 关键地点、多目标同标、屏幕外方向箭头、圆形雷达、F8 开关与配置文件）。覆盖 Unity Mono（BepInEx 5）、Unity IL2CPP（BepInEx 6 + 混淆，含不可见 Unicode 类名按方法名识别）、原生引擎外部只读覆盖层三条路线，以及顺序判定规则、高 DPI、性能、实机验证与打包交付惯例。当用户说“做雷达 Mod”“HUD 指引”“标记最近敌人/任务目标/钥匙/秘密”“按任务顺序标记”“参考之前的 CULTIC/DUSK/Quake/Agent 64 雷达 Mod”时触发。
 ---
 
 # 游戏 HUD 雷达 / 顺序指引 Mod
@@ -22,10 +22,11 @@ description: 为游戏制作或修改 HUD 雷达 / 顺序指引 Mod 时使用（
 ## 1. 固定工作流
 
 1. **侦察**：exe 与模块名、Unity 版本、Managed/IL2CPP、进程权限（带 RUNASADMIN 兼容性标记时用 `__COMPAT_LAYER=RunAsInvoker` 启动）、显示缩放/DPI、已装 BepInEx 版本。
-2. **拿数据**（→ `references/engine-recipes.md`）：反编译拿类、字段、偏移；确定玩家、敌人、目标（触发器/拾取物/门/秘密区）怎么在运行时找到。
+2. **拿数据**（→ `references/engine-recipes.md`）：反编译拿类、字段、偏移；确定玩家、敌人、目标（触发器/拾取物/门/秘密区）怎么在运行时找到。反编译/关键词搜不到「秘密收集」时：查本地化文本表（如 `TranslationFile.tsv`）拿游戏内叫法 → 反射 interop `Assembly-CSharp.dll` 找含关键词的方法名 → 运行时用**方法名**找被混淆成不可见 Unicode 字符的类（Agent 64 的 Face 就是这么定位的；存档字段却叫 `StageData.Figurine`）。
 3. **定规则**（→ `references/ordered-guidance-patterns.md`）：
    - 敌人：按距离取最近且存活的一个。
    - 顺序目标：按游戏自身的任务列表（`ObjectiveSet` 之类）优先；没有就用固定队列 / 关卡顺序表 / 阶段状态机。
+   - 隐藏收集物 / 秘密：按固定队列逐个指引，或者有几个标几个（Agent 64 的 Face 每关 1 个 → 全部同时标紫色）；被射击/拾取销毁后缓存 `Transform` 变 null 要触发重扫，标记才消失。
    - 写清楚：当前目标怎么选、何时推进、何时跳过、多目标怎么同标、难度/条件怎么过滤。
 4. **写 HUD**（→ `references/hud-implementation.md`）：屏幕内标记 + 距离、屏幕外方向环/边缘箭头、左上摘要或 `TASK n/m` 行、可选右下圆形雷达、F8 开关写回配置、暂停/过场/死亡隐藏、高 DPI 换算。
 5. **性能自检**（硬性）：禁止周期性全场景 `FindObjectsOfType`；`OnGUI` 只处理 `EventType.Repaint`；任务状态节流 0.25 秒；字符串只在变化时重建；场景切换用 `Scene.handle` 而不是 `scene.name`。详情见 hud-implementation.md。
@@ -60,6 +61,7 @@ zip 结构：
 - **测试插件不交付**：Probe / Harness 验证完从 `BepInEx\plugins\` 删除，zip 里不能有。
 - **顺序类不要用“离玩家最近”动态切换**（多钥匙、多门、密集秘密会来回跳，用户明确反馈是干扰）→ 用固定队列 / 阶段状态机 / 游戏任务列表。
 - **顺序表要用实际关卡数据导出**（遍历场景对象导出坐标/数量），不要照抄攻略：DUSK E1M6 实测只有红蓝两把，与攻略不符。
+- **类名是空白/不可见 Unicode 字符时不要硬编码类名**（源码里写不出来、抄错一个码位就找不到）：用 `il2cpp_class_get_methods` 按特征方法名（如 `FaceDestroy`）认类并缓存类名，每个类只查一次。
 - 文件操作严格限定在用户给的范围内，不做多余改动；回复直接给结论，不要开场白。
 
 ## 4. 参考文件

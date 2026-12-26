@@ -16,6 +16,7 @@
 | --- | --- |
 | 只标“最近的敌人” | 1 |
 | 秘密 / 收集物 / 同类地点“按顺序一个个找” | 2 |
+| 每关只有 1 个或要求全部同时标出（Agent 64 Face） | 2 的变体：不做队列，全部同时标；销毁后 null 检测重扫 |
 | 钥匙卡、上锁门、机关槽位等推进道具 | 3 |
 | 游戏自带任务/目标系统，要求“完成 1 才标 2” | 4 |
 | 用户明确要“当前能开的门优先”这类就近规则 | 5（并写明不是流程顺序） |
@@ -94,7 +95,7 @@ CULTIC 的钥匙目标是按“玩家当前能做什么”排优先级：
 | CULTIC 雷达Mod | 1 + 5 | 敌人 scrEnemy 最近；秘密 scrSecretZone 最近未发现；钥匙按“能开的最近锁 > 最近 Key 道具 > 最近不匹配锁”；机关类过滤 `state==0 && keyID>0 && canInteract`；`keyID==99` 事件门不引导 |
 | DUSK 雷达Mod | 1 + 2 + 3 | 秘密自出生点距离固定队列；钥匙/锁按 29 关颜色顺序表推进，阶段内锁定；提前持有跳拾取 |
 | Quake 雷达Mod | 1 + 2 + 3 | 秘密固定队列（`$qc_found_secret`）；钥匙颜色顺序表（9 关强制表 + 其余按出生点距离推断）；`trigger_usekey` 当作门 |
-| Agent 64 雷达Mod | 1 + 4 | ObjectiveSet 顺序 + Difficulty<=ActiveDifficulty + OnlyIfAllOthersAccomplished；同 ObjectiveNumber 的触发器全标 |
+| Agent 64 雷达Mod | 1 + 4 + 全标收集物 | ObjectiveSet 顺序 + Difficulty<=ActiveDifficulty + OnlyIfAllOthersAccomplished；同 ObjectiveNumber 的触发器全标；Face（每关 1 个，2 字符不可见类名用方法 `FaceDestroy` 认类）全标紫色，销毁后重扫 |
 
 ## 踩过的坑
 

@@ -88,4 +88,5 @@ Windows 150% 缩放常见：游戏报 `Screen.width/height = 3840×2160`，实�
 6. 常量与字符串缓存：DPI 系数只算一次；敌人距离文字只在取整后数字变化时重建；`new Color(...)` 可在字段里预建 static readonly。
 7. 绘制次数适度：圆盘条带步长 5px、圆环 80 段足够（别每帧 200+ 次 DrawTexture 还叠加多次 OnGUI）。
 8. `LogInfo` 只在状态变化时打（如 `if (_curIdx != _lastCurLogged) LogInfo(...)`），`VerboseLog` 默认关。
-9. 交付前在 README 写"性能"一节，说明查到的原因和改法；能对比帧率就给对比，没有基准就如实说。
+9. **缓存对象被销毁/拾取后要重扫**：`Object.Destroy` 后缓存 `Transform` 变 `null`（Unity 伪空），只在 0.25 s 节流 tick 里扫 `_list[i] == null` → 置 `_scanNeeded = true`，让下一次全量扫描绕开“本场景已扫过”的 handle 判断，否则残留标记/雷达点不消失（Agent 64 v1.1.0 的 Face）。
+10. 交付前在 README 写"性能"一节，说明查到的原因和改法；能对比帧率就给对比，没有基准就如实说。
