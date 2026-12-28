@@ -7,7 +7,7 @@
 - [3. 分阶段状态机（钥匙 → 门 → 下一把钥匙）](#3-分阶段状态机钥匙--门--下一把钥匙)
 - [4. 游戏任务列表顺序（ObjectiveSet）](#4-游戏任务列表顺序objectiveset)
 - [5. 优先级型（CULTIC 旧方案）](#5-优先级型cultic-旧方案)
-- [四个 Mod 对照](#四个-mod-对照)
+- [五个 Mod 对照](#五个-mod-对照)
 - [踩过的坑](#踩过的坑)
 
 ## 总则：先决定用哪类模型
@@ -32,7 +32,7 @@
 
 ## 2. 固定队列（秘密 / 收集物）
 
-代表：DUSK、Quake Enhanced。
+代表：DUSK、Quake Enhanced、Ion Fury（CON）。
 
 - 进入关卡后第一次扫描，把全部仍激活的秘密按“到玩家出生点的距离”升序排成固定队列（距离相同按名字）。
 - 之后永远只指向`队列中第一个仍激活/未发现的秘密`；玩家靠近其他秘密也不换目标。
@@ -41,10 +41,11 @@
   - 字段变化（Quake：`solid`/`think`/`touch` 改变、或中心位置移动 > 4 单位）。
 - 中途新出现的秘密：按出生点距离追加到队尾，不插队。
 - 切换关卡 / 玩家重生 / 重新载入地图：重建队列（DUSK 里玩家重生不清队列，只在切关或玩家重建时重置——按游戏实际行为选择）。
+- Ion Fury 实例（CON）：秘密总数与 `player[].max_secret_rooms` 核对；`A_SECRET` 且 `pal!=9` 的触发区 + `se_lotag==32767` 的秘密物品都进队列；发现判定为 `sprite.statnum==1024`、`picnum` 变化、`pal==9` 或 `se_lotag` 改变；`pal==9` 的 mega secret 不计入队列与总数。
 
 ## 3. 分阶段状态机（钥匙 → 门 → 下一把钥匙）
 
-代表：DUSK（红/蓝/黄），Quake Enhanced（银/金）。
+代表：DUSK（红/蓝/黄），Quake Enhanced（银/金），Ion Fury（蓝/红/黄/紫）。
 
 每个关卡一个**固定颜色顺序表**（`R → B → Y` 表示：红钥匙 → 红锁 → 蓝钥匙 → 蓝锁 → 黄钥匙 → 黄锁）。状态机逐阶段走，当前阶段内：
 
@@ -52,6 +53,7 @@
 2. **已持有该色钥匙**：指引一扇同色仍关闭的门。同色多扇门时：有下一把待拿的钥匙 → 优先离“下一把钥匙”最近的门；没有 → 离玩家最近。选中后锁定该门直到“已打开”（门 `buttonstate==true` / `solid` 变化 / 位置移动 > 16 单位 / 实体消失 / 触发体积被移除）。
 3. 该阶段完成 → 下一颜色；全部完成显示 `—` /“无”。
 4. 玩家提前拿到后面阶段的钥匙：轮到该颜色时跳过拾取物直接指门。
+5. EDuke32 CON 实例（Ion Fury）：`got_access` 位 1/2/4/8 对蓝/红/黄/紫；`I_ACCESSCARD` 按 `pal` 分色（`PAL_KEYCARD_1..4`）；持卡且场上仍有同色 OFF 门禁开关（`A_ACCESSCARDSWITCH_OFF` / `A_ACCESSCARDSWITCH_SPAWN` / `A_ACCESSCARDSWITCH2_OFF`）→ `LOCK`，同色 OFF 全部消失即该颜色完成。开关变 ON 后 `picnum` 改变，必须按当前 `picnum` 复核，不能只看 `statnum`。
 
 **顺序表来源**：
 - 用测试 Harness 遍历全部关卡，把钥匙拾取物 / 锁 / 秘密的坐标和数量导出为 JSON（DUSK：遍历 29 关 → `levels.json`），结合攻略核对；与攻略冲突时以实际数据为准（DUSK E1M6-2 实测只有红蓝两把，攻略写三把）。
@@ -88,7 +90,7 @@ CULTIC 的钥匙目标是按“玩家当前能做什么”排优先级：
 
 注意：这**不是严格关卡流程顺序**（README 里已写明未验证限制）。新 Mod 如果用户要“按顺序”，优先用 3/4 而不是这个。
 
-## 四个 Mod 对照
+## 五个 Mod 对照
 
 | Mod | 模型 | 关键规则 |
 | --- | --- | --- |
@@ -96,6 +98,7 @@ CULTIC 的钥匙目标是按“玩家当前能做什么”排优先级：
 | DUSK 雷达Mod | 1 + 2 + 3 | 秘密自出生点距离固定队列；钥匙/锁按 29 关颜色顺序表推进，阶段内锁定；提前持有跳拾取 |
 | Quake 雷达Mod | 1 + 2 + 3 | 秘密固定队列（`$qc_found_secret`）；钥匙颜色顺序表（9 关强制表 + 其余按出生点距离推断）；`trigger_usekey` 当作门 |
 | Agent 64 雷达Mod | 1 + 4 + 全标收集物 | ObjectiveSet 顺序 + Difficulty<=ActiveDifficulty + OnlyIfAllOthersAccomplished；同 ObjectiveNumber 的触发器全标；Face（每关 1 个，2 字符不可见类名用方法 `FaceDestroy` 认类）全标紫色，销毁后重扫 |
+| Ion Fury 雷达Mod（CON） | 1 + 2 + 3 | 敌人 `tiledata.gameflags & 32 && extra > 0` 取 2D 最近；秘密 `A_SECRET pal!=9` 或 `se_lotag==32767` 按出生点距离固定队列单游标推进；钥匙卡按 `pal` 分色 + `got_access` 位，持卡且有同色 OFF 开关 → 锁定一扇 LOCK 直到该颜色全 ON |
 
 ## 踩过的坑
 

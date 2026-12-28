@@ -1,10 +1,11 @@
-# 三条路线的实现配方
+# 四条路线的实现配方
 
 ## 目录
 - [通用侦察清单](#通用侦察清单)
 - [路线 A：Unity Mono + BepInEx 5](#路线-aunity-mono--bepinex-5)
 - [路线 B：Unity IL2CPP + BepInEx 6](#路线-bunity-il2cpp--bepinex-6)
 - [路线 C：原生引擎外部只读覆盖层](#路线-c原生引擎外部只读覆盖层)
+- [路线 D：EDuke32 / BUILD 引擎 CON 模块](#路线-deduke32--build-引擎-con-模块)
 - [编译脚本要点](#编译脚本要点)
 
 ## 通用侦察清单
@@ -157,10 +158,22 @@ static bool ClassHasMethod(IntPtr klass, string name) {
 - 投影：`focal = (W/2) / tan(Fov/2)`（Quake `AngleVectors`，FOV 配置默认 90）；单位换算 `1 unit = 0.0254 m`。
 - 隐藏：游戏不在前台 / 最小化 / `health<=0` / `deadflag!=0`。
 
+## 路线 D：EDuke32 / BUILD 引擎 CON 模块
+
+以 Ion Fury: Aftershock 2.0.1.9（`fury.exe` r10514-03a39f4d6，x64）为准。完整踩坑、字段表、HUD/F8 细节见 `references/eduke32-con.md`，这里只给入口配方。
+
+- **加载**：不改游戏文件、不注入 DLL；`fury.exe -mx "<绝对路径>\<name>.con"`，路径带空格必须双引号。测试参数 `-nosetup -nologo -v 0 -l 0 -s 2` 数值要分开写；成功日志在 `fury.log`：`CON| Including: ...`、`CON| Compiled <N> bytes`。
+- **模块骨架**：顶部统一放 `define`/`var`/`array` → 再写 `defstate` 子程序 → 最后 `appendevent`。**变量声明若落在 `defstate` 之后，会弹 “Incompatible modifications detected”**。
+- **事件**：`EVENT_PREWORLD` / `EVENT_LOADGAME` 只置 `pending`；首个 `EVENT_WORLD` 执行全量 `ifr_scan`，之后每 6 tics 调 `ifr_update`；`EVENT_DISPLAYREST` 在 `player[].gm MODE_GAME` 时用 CON 原生 HUD 画字。
+- **核心数据**：`player[].posx/posy/ang/got_access/max_secret_rooms`；`sprite[i].x/y/picnum/pal/extra/statnum`；`tiledata[picnum].gameflags & 32`（敌人）；`getav[i].se_lotag`；`for v sprofstat STAT_ACTOR` / `STAT_ZOMBIEACTOR`。
+- **HUD**：`redefinequote` + `qsprintf` 生成文字，`hudx_*` + `ResetText` + `DrawText640x480Screen_WithShadow`；`hudx_orientation 16`，左对齐缩放 49152，居中标记 `hudx_txtflags 2`、缩放 40960。
+- **F8**：CON 读不了任意键，复用 `gamefunc_Center_View`：备份并写 `%APPDATA%\Ion Fury\settings.cfg` 的 `bind "F8" "gamefunc_Center_View"`，轮询 `INPUT_CENTER_VIEW` 上升沿切换；副作用是视角回正、小键盘 5 也切换，必须写进 README。
+- **模板**：`C:\Users\GUGU\Documents\CE\Ion Fury 雷达Mod\src\ifradar.con`；`build.ps1` 只复制 `src`→`bin` 并打 zip，没有编译步骤。
+
 ## 编译脚本要点
 
 - **Roslyn csc 对含空格/中文的路径有缺陷**：先把源码与引用 DLL 复制到无空格临时目录（`$env:TEMP\xxx_build`）再编译。
 - `csc` 参数：`-nostdlib+ -nologo -target:library -langversion:latest -optimize+`（IL2CPP 路线加 `-unsafe`）。
 - 每份 build.ps1 默认 `-Install` 开关：编译后复制到 `BepInEx\plugins\`。
 - 原生 exe 路线用 `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`（C# 5）+ WinForms 引用即可，无需第三方运行库。
-- 参考实现：`Agent 64 雷达Mod\build.ps1`（IL2CPP）、`DUSK 雷达Mod\build.ps1`（Mono 双版本）、`Quake 雷达Mod\build.ps1`（exe）。
+- 参考实现：`Agent 64 雷达Mod\build.ps1`（IL2CPP）、`DUSK 雷达Mod\build.ps1`（Mono 双版本）、`Quake 雷达Mod\build.ps1`（exe）、`Ion Fury 雷达Mod\build.ps1`（CON 复制 + 打 zip）。

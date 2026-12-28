@@ -1,6 +1,6 @@
-# 四个已交付雷达 Mod 速查
+# 五个已交付雷达 Mod 速查
 
-写新 Mod 时先看对应路线这一行，再去读该目录的 `src\*.cs` 抄骨架（IMGUI、投影、DPI、配置、开关逻辑都可直接复用）。
+写新 Mod 时先看对应路线这一行，再去读该目录的 `src\*.cs`（CON 路线读 `src\ifradar.con` 与 `references\eduke32-con.md`）抄骨架（IMGUI、投影、DPI、配置、开关逻辑都可直接复用）。
 
 ## 目录
 - [对照表](#对照表)
@@ -8,19 +8,20 @@
 - [DUSK 雷达Mod](#dusk-雷达mod)
 - [Quake Enhanced 雷达Mod](#quake-enhanced-雷达mod)
 - [Agent 64 雷达Mod](#agent-64-雷达mod)
+- [Ion Fury 雷达Mod（CON）](#ion-fury-雷达modcon)
 
 ## 对照表
 
-| 项目 | CULTIC | DUSK | Quake Enhanced | Agent 64 |
-| --- | --- | --- | --- | --- |
-| 运行时 | Unity Mono + Harmony | Unity Mono | Kex 原生 | Unity 2020.3.49f1 IL2CPP |
-| 注入 | BepInEx 5.4.23.6 | BepInEx 5.4.23.6 | 无（外部 WinForms） | BepInEx 6.0.0-be.794 IL2CPP |
-| 产物 | `CulticRadar.dll` | `DuskNearestGuide.dll` ×2 | `QuakeRadar.exe` | `Agent64Radar.dll` |
-| HUD | IMGUI 菱形+箭头+摘要+避让 | IMGUI 菱形+箭头+摘要+避让 | GDI+ 透明覆盖层 | IMGUI 方块+方向环+TASK行+圆形雷达 |
-| 顺序模型 | 最近+优先级（非严格） | 秘密固定队列 + 钥匙阶段表 | 秘密固定队列 + 钥匙阶段表 | ObjectiveSet 顺序 + 难度过滤 + 多目标同标；Face 全标 |
-| 游戏目录 | `G:\CULTIC` | `G:\DUSK HD`、`G:\DUSK HD\DLC\DUSK HD` | `F:\Quake - Enhanced\rerelease\quake_x64_steam.exe` | `G:\Agent 64 - Spies Never Die` |
-| 交付目录 | `C:\Users\GUGU\Documents\CE\CULTIC 雷达Mod` | `...\CE\DUSK 雷达Mod` | `...\CE\Quake 雷达Mod` | `...\CE\Agent 64 雷达Mod` |
-| 源码 | `src\CulticRadar.cs` | `src\DuskGuide.cs` | `src\QuakeRadar.cs` | `src\Agent64Radar.cs` |
+| 项目 | CULTIC | DUSK | Quake Enhanced | Agent 64 | Ion Fury |
+| --- | --- | --- | --- | --- | --- |
+| 运行时 | Unity Mono + Harmony | Unity Mono | Kex 原生 | Unity 2020.3.49f1 IL2CPP | EDuke32 / BUILD 原生（`fury.exe` x64） |
+| 加载方式 | BepInEx 5.4.23.6 | BepInEx 5.4.23.6 | 无（外部 WinForms 只读） | BepInEx 6.0.0-be.794 IL2CPP | `fury.exe -mx "<path>\ifradar.con"`，不注入 |
+| 产物 | `CulticRadar.dll` | `DuskNearestGuide.dll` ×2 | `QuakeRadar.exe` | `Agent64Radar.dll` | `ifradar.con`（`src`/`bin` 单文件） |
+| HUD | IMGUI 菱形+箭头+摘要+避让 | IMGUI 菱形+箭头+摘要+避让 | GDI+ 透明覆盖层 | IMGUI 方块+方向环+TASK行+圆形雷达 | CON 原生 HUD：左上三行 + 顶部居中方向标记 |
+| 顺序模型 | 最近+优先级（非严格） | 秘密固定队列 + 钥匙阶段表 | 秘密固定队列 + 钥匙阶段表 | ObjectiveSet 顺序 + 难度过滤 + 多目标同标；Face 全标 | 最近敌人 + 秘密固定队列 + 钥匙卡颜色阶段机 |
+| 游戏目录 | `G:\CULTIC` | `G:\DUSK HD`、`G:\DUSK HD\DLC\DUSK HD` | `F:\Quake - Enhanced\rerelease\quake_x64_steam.exe` | `G:\Agent 64 - Spies Never Die` | `G:\Ion Fury\fury.exe`（Aftershock 2.0.1.9） |
+| 交付目录 | `C:\Users\GUGU\Documents\CE\CULTIC 雷达Mod` | `...\CE\DUSK 雷达Mod` | `...\CE\Quake 雷达Mod` | `...\CE\Agent 64 雷达Mod` | `...\CE\Ion Fury 雷达Mod` |
+| 源码 | `src\CulticRadar.cs` | `src\DuskGuide.cs` | `src\QuakeRadar.cs` | `src\Agent64Radar.cs` | `src\ifradar.con`（纯文本 CON） |
 
 ## CULTIC 雷达Mod
 
@@ -68,3 +69,15 @@
 - 性能修复：见 `hud-implementation.md` 性能清单。
 - 工具：Cpp2IL `C:\Agent64ModTest\cpp2il\Cpp2IL.exe`；ilspycmd `...\workspace\tools\ilspy-win\tools\any\win-x64\ilspycmd.exe`；Probe `C:\Agent64ModTest\probe\`（`probe_cmd.txt` 命令文件）。
 - 未能验证：菜单流程、敌人死亡判定、F8 物理按键、其他关卡（`snd_elevator` 直接加载会回 Select Profile）、Face 在其他关卡的坐标（只实测 Penthouse 一处）。
+
+## Ion Fury 雷达Mod（CON）
+
+- 版本 v1.0.0；单文件 `ifradar.con`（约 25.7 KB，`src` 与 `bin` 同内容），`-mx` 加载，不改 `fury.grp`/`fury.exe`；源码在 `C:\Users\GUGU\Documents\CE\Ion Fury 雷达Mod\src\ifradar.con`（GitHub `ion-fury-radar-and-trainer`）。
+- 数据：玩家 `player[].posx/posy/ang/got_access/max_secret_rooms`；敌人 `tiledata[picnum].gameflags & 32` 且 `sprite.extra > 0`，遍历 `STAT_ACTOR`/`STAT_ZOMBIEACTOR`；秘密 `A_SECRET`（`pal!=9`）或 `se_lotag==32767`，按出生点距离排固定队列（`IFR_MAX_SEC=256`）；钥匙卡 `I_ACCESSCARD` + `pal`（`PAL_KEYCARD_1..4` 蓝/红/黄/紫）与 `got_access` 位 1/2/4/8；门禁 `A_ACCESSCARDSWITCH_OFF/SPAWN`、`A_ACCESSCARDSWITCH2_OFF` 按 `pal` 分色。
+- 事件：`EVENT_PREWORLD` / `EVENT_LOADGAME` 置 `ifr_pending`；首个 `EVENT_WORLD` 调 `ifr_scan`（全量扫），之后每 6 tics 调 `ifr_update`；`EVENT_DISPLAYREST` 在 `player[].gm MODE_GAME` 时画 HUD。
+- HUD：左上三行 `ENEMY`（红）/`SECRET n/总数`（黄）/`KEY|LOCK 颜色名`（白 + 彩色卡名），顶部居中 `E/S/K/L` 方向标记；quote 颜色 `^15` 红、`^62` 蓝、`^90` 黄、`^87` 紫、`^92` 白、`^80` 灰；`hudx_orientation 16`、`DrawText640x480Screen_WithShadow`，左对齐 scale 49152、居中标记 `txtflags 2` scale 40960。
+- 距离/方向：2D 距离 `/400` 取整米；角度 `rel=(getangle(dx,dy)-player[].ang)` 归一到 `[-1024,1024]`，`abs(rel)*45/256` 得度数，`<=24` AHEAD、`>=985` BEHIND。
+- F8：`settings.cfg` 写 `bind "F8" "gamefunc_Center_View"`（备份 `.before_ifradar.bak`），轮询 `INPUT_CENTER_VIEW` 上升沿切换 `ifr_enabled`；副作用是纵向视角回正、小键盘 5 也切换；测试注入需长按 160ms。
+- 踩过的坑：变量声明放在 `defstate` 后 → `Incompatible modifications detected` 弹窗（全部移到顶部解决）；`-v 0` 粘连写 → `Map E4L64 not defined!`；`-mx` 路径带空格不加引号解析失败；`EVENT_PROCESSINPUT` 的 `input.bits` 与 `getinput[].bits` 双路径，最终以 `EVENT_WORLD`/`EVENT_DISPLAYREST` 轮询为准；`ifr_debug` 交付前关闭。
+- 已验证（Wasted Potential 开场）：`fury.log` 显示 `CON| Including`/`Compiled`；`DBG S0/7 M7 K1 C60`（7 秘密 = `max_secret_rooms`、1 黄开关、60 敌人）；`ENEMY 6m R149`、`SECRET 1/7 4m R116`、`KEY YELLOW 49m R85`；敌人死亡 `C60→C59`；F8 隐藏/恢复截图；正式版无 `DBG`。
+- 未验证：拾卡→LOCK→开门推进、秘密逐个发现推进、多色关卡换色、其他关卡/读档、当前近敌被击杀后的即时切换截图、`/400` 距离与官方标尺核对、mega secret 不计入规则的实际关卡验证。

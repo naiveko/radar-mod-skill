@@ -33,6 +33,7 @@
 - 坑：`probe_cmd.txt` 里残留 `quit` 会让新启动的游戏一读到就退出 → 启动前先把它写空；写入偶发丢命令，等 3–4 秒再读 `probe_result.txt`。
 - DUSK Harness：自动加载指定关卡、每帧 `PlayerHealthManagement.godmode = true` 防止截图带受击遮罩、`-duskfreeze` 冻结 AI、`-duskseqtest` 依次禁用秘密/发钥匙/开门，`-duskhold rby` 让三色全持有。
 - Quake 路线无注入，改用外部测试脚本：向进程写 `items` 钥匙位、把玩家 `origin` 移到触发体积内验证 `trigger_usekey`。
+- EDuke32 CON 路线不需要 Probe 插件：在源码里保留调试 `DBG` 行（`ifr_debug=1`）核对扫描计数，游戏目录 `fury.log` 看 `CON| Including: ...` / `CON| Compiled <N> bytes`；测试启动 `fury.exe -nosetup -nologo -v 0 -l 0 -s 2 -mx "<绝对路径>\ifradar.con"`（参数值分开写、路径加引号）。截 HUD 用窗口截图；F8 用 `keybd_event` 长按 160ms（短按会被轮询漏掉），并核对 `%APPDATA%\Ion Fury\settings.cfg` 的 F8 行与 `.before_ifradar.bak` 备份；交付前把 `ifr_debug` 改回 0 重启确认无 `DBG`。
 - 运行流程（以 PowerShell 为例）：杀旧进程 → 复制 DLL 到 `plugins` → `$env:__COMPAT_LAYER='RunAsInvoker'` 后启动 → 轮询 `LogOutput.log` 直到 `Chainloader startup complete` → 写 `probe_cmd.txt` → 等（过场动画可能要 30–45 秒）→ 截图。
 
 ## 改字段推进状态
@@ -55,7 +56,7 @@ README 里写 **「实机验证记录」表格**：项目 / 方法 / 结果。�
 
 | 项目 | 说明 |
 | --- | --- |
-| 插件加载 / 扫描 | 玩家、相机、敌人数、触发器数、字段偏移日志 |
+| 插件加载 / 扫描 | 玩家、相机、敌人数、触发器数、字段偏移日志；CON 路线看 `fury.log` 的 `CON| Including`/`Compiled` 与 `DBG` 计数（秘密总数与 `max_secret_rooms` 对齐） |
 | 最近敌人 | 红标 `ENEMY xx m` 位置正确 |
 | 多目标同标 | 同一任务 2+ 个触发器 → 同时出 2+ 个黄标 |
 | 顺序推进 | 逐个 `setacc` → TASK 1/4 → 2/4 → 3/4 → ALL TASKS COMPLETE |

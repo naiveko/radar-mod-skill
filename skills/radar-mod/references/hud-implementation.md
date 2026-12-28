@@ -9,6 +9,7 @@
 - [高 DPI 换算](#高-dpi-换算)
 - [开关、配置与隐藏条件](#开关配置与隐藏条件)
 - [性能清单（必做）](#性能清单必做)
+- [EDuke32 CON 原生 HUD（路线 D）](#eduke32-con-原生-hud路线-d)
 
 ## 绘制基础（IMGUI）
 
@@ -90,3 +91,13 @@ Windows 150% 缩放常见：游戏报 `Screen.width/height = 3840×2160`，实�
 8. `LogInfo` 只在状态变化时打（如 `if (_curIdx != _lastCurLogged) LogInfo(...)`），`VerboseLog` 默认关。
 9. **缓存对象被销毁/拾取后要重扫**：`Object.Destroy` 后缓存 `Transform` 变 `null`（Unity 伪空），只在 0.25 s 节流 tick 里扫 `_list[i] == null` → 置 `_scanNeeded = true`，让下一次全量扫描绕开“本场景已扫过”的 handle 判断，否则残留标记/雷达点不消失（Agent 64 v1.1.0 的 Face）。
 10. 交付前在 README 写"性能"一节，说明查到的原因和改法；能对比帧率就给对比，没有基准就如实说。
+
+## EDuke32 CON 原生 HUD（路线 D）
+
+CON 路线不使用 IMGUI/WinForms，直接写游戏 `hudx_*` 全局变量并调 `DrawText640x480Screen_WithShadow`（坐标固定 640×480 逻辑像素）。完整说明见 `references/eduke32-con.md`，要点：
+
+- 先 `state ResetText`，再设 `hudx_x`、`hudx_y`、`hudx_scale`（左上 49152 / 顶部标记 40960）、`hudx_tilenum STARTALPHANUM`、`hudx_orientation 16`、`hudx_quote <id>`、`hudx_txtflags`（0 左对齐，2 水平居中），最后 `state DrawText640x480Screen_WithShadow`。
+- 文本用 `redefinequote <id> <模板>` + `qsprintf <dest> <fmt> <args...>`（`%ld`/`%s`）；颜色码 `^15` 红、`^62` 蓝、`^90` 黄、`^87` 紫、`^92` 白、`^80` 灰。每次刷新先重定义再 `qsprintf`，不要期望 CON 有字符串变量。
+- HUD 画在 `EVENT_DISPLAYREST` 且只在 `player[].gm MODE_GAME` 时绘制；全量扫描放 `EVENT_WORLD` 的 pending 分支，之后每 6 tics 更新一次，不要每帧扫 `sprofstat`。
+- 顶部方向标记：x = clamp(320 + rel*95/1024, 255, 385)，`rel` 为 `[-1024,1024]` 的相对角度；三行摘要 y 用 8/28/48，提示行 y=100、显示 90 tics。
+- F8 只能复用 `gamefunc_Center_View`（`INPUT_CENTER_VIEW`），副作用是纵向视角回正、小键盘 5 也切换；README 必须写明。
